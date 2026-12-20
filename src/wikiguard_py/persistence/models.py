@@ -8,10 +8,10 @@ rule type later shouldn't touch existing tables at all.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import func
+from sqlalchemy import UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from wikiguard_py.persistence.database import Base
+from wikiguard_py.persistence.database import FIRED_ALERT_UNIQUE_NAME, Base
 
 
 def utc_now() -> datetime:
@@ -47,13 +47,24 @@ class FiredAlertModel(Base):
 
     wiki/user/byte_change are remembered from the WikiEditEvent that
     triggered the alert — still not the full raw event, just enough context
-    to make an alert record meaningful on its own."""
+    to make an alert record meaningful on its own.
+
+    event_id is the deterministic id of the edit that fired the alert
+    (ADR-0003). One rule fires at most once per edit, so (rule_type, rule_id,
+    event_id) is unique: an edit read again after a consumer crash cannot
+    record the same alert twice (see ADR-0008). Rows written before this
+    column existed have no event_id; Postgres does not compare NULLs in a
+    unique constraint, so they never conflict."""
 
     __tablename__ = "fired_alerts"
+    __table_args__ = (
+        UniqueConstraint("rule_type", "rule_id", "event_id", name=FIRED_ALERT_UNIQUE_NAME),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     rule_type: Mapped[str]
     rule_id: Mapped[int]
+    event_id: Mapped[str | None]
     page_title: Mapped[str]
     wiki: Mapped[str]
     server_name: Mapped[str]
