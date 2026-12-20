@@ -135,6 +135,39 @@ async def test_window_count_evaluator_triggers_alert_with_edit_count(redis_clien
         await cleanup_alerts_for(page_title)
 
 
+async def test_threshold_alert_is_recorded_once_when_the_same_edit_is_read_twice(redis_client):
+    """After a consumer crash, Kafka hands out again every edit since the last committed
+    offset. A threshold rule has no memory, so it fires again on the same edit; the alert
+    must still be stored once (ADR-0008)."""
+    page_title = "zz_process_message_threshold_twice"
+    evaluator = ThresholdEvaluator(rule_id=43, byte_threshold=500)
+    event = make_event(page_title=page_title, byte_change=9000)
+    try:
+        await process_message(event, [evaluator], redis_client)
+        await process_message(event, [evaluator], redis_client)
+        alerts = await fetch_alerts_for(page_title)
+        assert len(alerts) == 1
+        assert alerts[0].event_id == event.event_id
+    finally:
+        await cleanup_alerts_for(page_title)
+
+
+async def test_window_count_alert_is_recorded_once_when_the_same_edit_is_read_twice(
+    redis_client,
+):
+    page_title = "zz_process_message_window_twice"
+    evaluator = WindowCountEvaluator(
+        redis=redis_client, rule_id=8, window_seconds=60, edit_count_threshold=1
+    )
+    event = make_event(page_title=page_title)
+    try:
+        await process_message(event, [evaluator], redis_client)
+        await process_message(event, [evaluator], redis_client)
+        assert len(await fetch_alerts_for(page_title)) == 1
+    finally:
+        await cleanup_alerts_for(page_title)
+
+
 async def test_no_matching_rule_produces_no_alert(redis_client):
     page_title = "zz_process_message_no_match"
     evaluator = ThresholdEvaluator(rule_id=1, byte_threshold=9999)

@@ -63,9 +63,10 @@ async def process_message(event: WikiEditEvent, evaluators, redis) -> None:
             )
             is_window_count = isinstance(evaluator, WindowCountEvaluator)
             edit_count = evaluator.last_count if is_window_count else None
-            await record_alert(
+            recorded = await record_alert(
                 rule_type=rule_type,
                 rule_id=evaluator.rule_id,
+                event_id=event.event_id,
                 page_title=event.page_title,
                 wiki=event.wiki,
                 server_name=event.server_name,
@@ -73,6 +74,11 @@ async def process_message(event: WikiEditEvent, evaluators, redis) -> None:
                 byte_change=event.byte_change,
                 edit_count=edit_count,
             )
+            if not recorded:
+                # The same edit was read again (at-least-once delivery after a restart).
+                logger.info(
+                    "Alert [%s] for %s already recorded, skipped", rule_type, event.event_id
+                )
 
 
 async def run() -> None:

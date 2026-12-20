@@ -160,6 +160,7 @@ decision that would be expensive to reverse.
 | [0005](docs/adr/0005-evaluator-as-object.md) | Each rule type is a class with a shared `evaluate()` method | A value and a function; one function with a branch per rule type |
 | [0006](docs/adr/0006-persistence-schema-per-rule-type.md) | One table per rule type; alerts point to rules without a foreign key | One shared table with nullable columns; a shared registry table |
 | [0007](docs/adr/0007-one-window-count-alert-per-window.md) | One Window-Count alert per page per window, not one per edit | One alert per edit; deduplicating when reading; updating one row |
+| [0008](docs/adr/0008-idempotent-alert-writes.md) | An alert is unique per rule and edit, so an edit read again after a crash is not stored twice | Unique on the edit alone; committing offsets by hand; checking before inserting |
 
 ## License
 
